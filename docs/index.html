@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="sv"><head><meta charset="utf-8"><title>Olivias bostadsletare</title>
+<html lang="sv"><head><meta charset="utf-8"><title>Bostadsletare Linköping</title>
+<meta name="robots" content="noindex,nofollow">
 <meta name="claude:search" content="En bostadsletare för tvåor att hyra i Linköping. Visar lediga lägenheter med hyran delad på två, filter för maxhyra, storlek och bostadskö, sparade favoriter och länkar till hyresvärdarna. Röd och rosa sida med en ritad planlösning. Även kallad lägenhetssök eller bostadsbevakning.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
@@ -27,7 +28,7 @@ ul,ol{padding-left:22px;margin:8px 0}li{margin:8px 0}textarea{width:100%;font:in
 @media(max-width:700px){.top .in,.two{grid-template-columns:minmax(0,1fr)}.home{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header class="band top"><div class="in"><div>
-<h1>God jul Olivia! Här är din bostadsletare</h1>
+<h1 id="hej">Här är din bostadsletare</h1>
 <p>Den letar efter tvåor att hyra i Linköping och räknar ut vad ni betalar var om du delar med en kompis.</p>
 <label for="max">Högsta hyra för hela lägenheten: <span id="maxv"></span></label>
 <input type="range" id="max" min="6000" max="13000" step="250" value="9000">
@@ -69,16 +70,20 @@ ul,ol{padding-left:22px;margin:8px 0}li{margin:8px 0}textarea{width:100%;font:in
 <label for="msg">Meddelande att utgå från</label>
 <textarea id="msg" rows="11">Hej!
 
-Jag heter Olivia och studerar i Linköping. Jag söker en tvåa att dela med en kompis och undrar om ni har något ledigt nu eller framöver.
+Jag heter [ditt namn] och studerar i Linköping. Jag söker en tvåa att dela med en kompis och undrar om ni har något ledigt nu eller framöver.
 
 Vi kan skicka studieintyg och uppgifter om inkomst. Hör gärna av er om något dyker upp.
 
 Vänliga hälsningar
-Olivia</textarea><p><button id="copy">Kopiera meddelandet</button> <span id="ok" role="status"></span></p></div></div></section></main>
+[ditt namn]</textarea><p><button id="copy">Kopiera meddelandet</button> <span id="ok" role="status"></span></p></div></div></section></main>
 <script>
 {const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),kr=n=>Number(n).toLocaleString('sv-SE')+' kr';
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const day=s=>/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'T12:00').toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'}):s;
+// Namnet i hälsningen kommer från länken (#namn) och finns inte i koden.
+let namn='';try{namn=decodeURIComponent(location.hash.slice(1))}catch{}
+if(/^[a-zåäöéü-]{2,20}$/i.test(namn)){namn=namn[0].toUpperCase()+namn.slice(1);put('namn',namn)}else namn=get('namn','');
+if(namn){$('hej').textContent=`God jul ${namn}! Här är din bostadsletare`;$('msg').value=$('msg').value.replaceAll('[ditt namn]',namn)}
 let homes=[],st={},favs=new Set(get('fav',[])),only=false,f=get('filter',{});
 for(const k of['max','sort','size','ko'])if(f[k])$(k).value=f[k];
 $('self').innerHTML=[['K2A','https://k2a.se/bo-hos-oss/sok-ledigt/?bostadstyp=student','studentbostäder i Vallastaden'],['HomeQ','https://www.homeq.se/search','samlar många privata hyresvärdar'],['Boio','https://boio.se/hyra/linkoping/2-rum','söktjänst med tvåor från flera värdar, avgift kan krävas för att ansöka'],['Kombo','https://bostad.karservice.se/','studenternas förmedling, även andrahand och inneboende']].map(x=>`<li><a href="${x[1]}">${x[0]}</a>, ${x[2]}</li>`).join('');
