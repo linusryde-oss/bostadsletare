@@ -1,24 +1,29 @@
 # Tillfällig koll av hur hyresvärdarnas sidor ser ut
-import urllib.request, urllib.robotparser, re, sys
-from urllib.parse import urlsplit
-UA="bostadsletare/1.0"
-def get(u):
-    r=urllib.request.Request(u,headers={"User-Agent":UA,"Accept-Language":"sv"})
-    with urllib.request.urlopen(r,timeout=30) as f: return f.status,f.read().decode("utf-8","replace")
-for u in ["https://www.willhem.se/sok-bostad/Linkoping/","https://www.willhem.se/sok-bostad/Linkoping/fogdegatan-46/",
- "https://heimstaden.com/se/sok-lagenhet/?text=Link%C3%B6ping","https://www.lffastighet.se/ledigt/lagenhet",
- "https://www.stangastaden.se/sokledigt/ledigabostader/","https://www.studentbostader.se/en/find-apartments/search-apartments/",
- "https://www.victoriahem.se/sok-ledigt/ledigt-just-nu/","https://kundsidor.botrygg.se/market/residential"]:
-    p=urlsplit(u); print("\n#####",u)
-    try: rob=get(f"{p.scheme}://{p.netloc}/robots.txt")[1]; print("ROBOTS",rob[:500])
-    except Exception as e: rob=""; print("ROBOTS-FEL",e)
-    rp=urllib.robotparser.RobotFileParser(); rp.parse(rob.splitlines())
-    if rob and not rp.can_fetch(UA,u): print("EJ TILLÅTEN"); continue
-    try: s,h=get(u)
-    except Exception as e: print("FEL",e); continue
-    print("STATUS",s,len(h)); b=re.sub(r"<style.*?</style>|<svg.*?</svg>","",h,flags=re.S)
-    for k in ["fogdegatan-46","7 809","7&nbsp;809","Tillträde","Härnegatan","Sturegatan","{{adress}}"]:
-        i=b.find(k)
-        if i>=0: print("==",k,"@",i,"\n",b[max(0,i-900):i+900])
-    print("SCRIPTS",re.findall(r'<script[^>]+src="([^"]+)',b)[:25])
-    print("API",sorted(set(re.findall(r'["\'](/?[^"\'\s]*(?:api|widget|objekt|ajax)[^"\'\s]*)["\']',b)))[:40])
+import re, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from playwright.sync_api import sync_playwright
+def rob(h):
+    try: return urllib.request.urlopen(urllib.request.Request(f"https://{h}/robots.txt",headers={"User-Agent":"bostadsletare/1.0"}),timeout=15).read().decode()[:400]
+    except Exception as e: return repr(e)
+def koll(u):
+    ut=["\n##### "+u]
+    with sync_playwright() as p:
+        b=p.chromium.launch(); s=b.new_page(locale="sv-SE"); svar=[]
+        def on(r):
+            t=r.headers.get("content-type","")
+            if ("json" in t or "widgets" in r.url) and not re.search("cookiebot|google|imbox|weglot|sentry",r.url): svar.append(r)
+        s.on("response",on)
+        try:
+            s.goto(u,timeout=30000); s.wait_for_timeout(9000)
+            for r in svar[:14]:
+                try: x=r.text()
+                except Exception as e: x=repr(e)
+                i=max(x.find("Linköping"),0); ut.append(f"-- {r.request.method} {r.url[:300]} {r.status} {len(x)} POST={str(r.request.post_data)[:300]}\n{x[:900]}\n...{x[max(0,i-500):i+900] if i else ''}")
+            t=s.inner_text("body"); ut.append("TEXT "+t[:2500])
+            ut.append("LANKAR "+str(s.eval_on_selector_all("a","a=>a.map(x=>x.href).filter(h=>/obje|lagenh|residential.|Linkoping\\//i.test(h)).slice(0,12)")))
+        except Exception as e: ut.append("FEL "+repr(e)[:500])
+        b.close()
+    return "\n".join(ut)
+for h in ["marknad.stangastaden.se","marknad.studentbostader.se","kundsidor.botrygg.se","api.homeq.se"]: print("ROBOTS",h,rob(h))
+with ThreadPoolExecutor(5) as e:
+    for t in e.map(koll,["https://www.willhem.se/sok-bostad/Linkoping/","https://www.stangastaden.se/sokledigt/ledigabostader/","https://www.studentbostader.se/en/find-apartments/search-apartments/","https://www.victoriahem.se/sok-ledigt/ledigt-just-nu/","https://kundsidor.botrygg.se/market/residential"]): print(t)

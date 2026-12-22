@@ -3,6 +3,7 @@ on: push
 jobs:
   prov:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 prov.py
+      - uses: actions/checkout@v5
+      - run: pip install -q playwright && playwright install --only-shell chromium && python3 prov.py
