@@ -3,9 +3,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="claude:search" content="En bostadsletare för tvåor att hyra i Linköping. Visar lediga lägenheter med hyran delad på två, filter för maxhyra, storlek och bostadskö, sparade favoriter och länkar till hyresvärdarna. Röd och rosa sida med en ritad planlösning. Även kallad lägenhetssök eller bostadsbevakning.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#210a10);--ink:light-dark(#2b0a12,#ffe9ea);--red:light-dark(#b80f2e,#7d0a20);--pink:light-dark(#ffdcdf,#3d141d);--line:light-dark(#e9b9bf,#6b2b38);--yel:#ffd23f;--link:light-dark(#a50d29,#ffa9b3)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#210a10);--ink:light-dark(#2b0a12,#ffe9ea);--red:light-dark(#b80f2e,#7d0a20);--pink:light-dark(#ffdcdf,#3d141d);--line:light-dark(#e9b9bf,#6b2b38);--yel:#ffd23f;--kort:light-dark(#fff,#34111a);--link:light-dark(#a50d29,#ffa9b3)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -20,12 +21,32 @@ button,.btn{cursor:pointer;font-weight:600;text-decoration:none;display:inline-f
 .btn,button[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#2b0a12}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 5px #2b0a12}
 .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin:18px 0}
-.home{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
-.home p{margin:2px 0}.kr{font-size:28px;font-weight:700;line-height:1.1}.act{display:flex;flex-wrap:wrap;gap:8px}
+.in:has(#list){max-width:1240px}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:26px}
+.home{background:var(--kort);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 0 var(--line),0 10px 28px #5e071822;transition:transform .25s,box-shadow .25s;scroll-margin-top:16px}
+@media(hover:hover){.home:hover{transform:translateY(-8px) rotate(-.5deg);box-shadow:0 2px 0 var(--line),0 24px 44px #5e071844}.home:hover .foton img{transform:scale(1.06)}}
+.home.vald{outline:4px solid var(--yel)}
+.foto{position:relative;aspect-ratio:4/3;background:var(--pink)}.foton{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.foton button{flex:0 0 100%;height:100%;padding:0;border:0;border-radius:0;scroll-snap-align:start;overflow:hidden;background:none;cursor:zoom-in}.foton img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.foton svg{height:100%;padding:18px}.pris{position:absolute;left:0;bottom:14px;background:var(--red);color:#fff;font-size:26px;font-weight:700;line-height:1;padding:10px 16px;border-radius:0 12px 12px 0;pointer-events:none}
+.pris small{font-size:16px;font-weight:400}.antal{position:absolute;right:10px;bottom:14px;background:#2b0a12cc;color:#fff;border-radius:8px;padding:4px 10px;font-size:15px;pointer-events:none}.uppe{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}.uppe b{background:var(--yel);color:#2b0a12;border-radius:8px;padding:3px 10px;font-size:15px}
+.txt{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}.txt p{margin:0}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:var(--pink);border-radius:8px;padding:3px 9px;font-size:15px}.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
+.live{display:inline-flex;align-items:center;gap:10px;font-weight:600;margin:0 0 14px}.live::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--yel);animation:puls 1.6s infinite}
+.topp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--red)}.topp a{position:relative;aspect-ratio:1;overflow:hidden;color:#fff;text-decoration:none;display:flex;align-items:end;background:#7d0a20}
+.topp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:zooma 16s ease-in-out infinite alternate}.topp a::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 35%,#3a0412e6)}
+.topp span{position:relative;z-index:1;padding:16px;font-size:16px;line-height:1.3}.topp b{display:block;font-size:clamp(20px,2.4vw,30px);line-height:1.1}
+#karta{height:min(460px,65vh);border-radius:18px;background:var(--pink);z-index:0;margin-top:16px}.nal{background:var(--red);color:#fff;font:700 15px/1 "Familjen Grotesk",sans-serif;border:2px solid #fff;border-radius:9px;padding:7px 8px;white-space:nowrap;transform:translate(-50%,-50%);width:max-content!important;height:auto!important;box-shadow:0 3px 8px #0005}.nal.utan,.nal.skola{background:var(--yel);color:#2b0a12}.nal:hover{z-index:9999!important;background:#2b0a12;color:#fff}
+#visare{border:0;padding:0;background:#1c0409;color:#fff;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh}#visare img{width:100%;height:calc(100dvh - 70px);object-fit:contain;display:block}#visare div{display:flex;gap:10px;align-items:center;justify-content:center;height:70px}
+#nytt{position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:auto;z-index:8;background:var(--yel);color:#2b0a12;border:0;border-radius:14px;padding:16px;box-shadow:0 10px 30px #0006;animation:studs .7s both;text-align:left}#nytt[hidden]{display:none}
+.kortfoto{position:absolute;left:50%;top:50%;width:clamp(112px,17vw,210px);background:#fff;padding:7px 7px 26px;box-shadow:0 8px 22px #0006;opacity:0;z-index:2;pointer-events:none}.kortfoto img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+[data-steg="3"] .kortfoto{animation:flygfoto 1.3s calc(var(--i)*170ms + 1.7s) cubic-bezier(.2,1.1,.4,1) both}
+@keyframes flygfoto{0%{opacity:0;transform:translate(-50%,20vh) scale(.1)}20%{opacity:1}100%{opacity:1;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r))}}
+@keyframes puls{50%{opacity:.35;transform:scale(1.5)}}@keyframes zooma{to{transform:scale(1.18)}}
+@media(max-width:800px){.topp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.live::before,.topp img,#nytt{animation:none}.home,.foton img{transition:none}}
 .ny{background:var(--yel);color:#2b0a12;border-radius:5px;padding:1px 8px;font-size:15px;margin-left:8px}
 .mid{background:var(--pink)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
 ul,ol{padding-left:22px;margin:8px 0}li{margin:8px 0}textarea{width:100%;font:inherit;font-size:16px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:12px}
-@media(max-width:700px){.top .in,.two{grid-template-columns:minmax(0,1fr)}.home{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.top .in,.two{grid-template-columns:minmax(0,1fr)}}
 #paket{position:fixed;inset:0;z-index:9;background:linear-gradient(#4a0618,#b80f2e 62%,#d8324a);color:#fff;overflow:hidden;text-align:center;clip-path:circle(150% at 50% 45%)}
 #paket[hidden]{display:none}#paket canvas,.stad,.snomark{position:absolute;left:0;width:100%}#paket canvas{top:0;height:100%;pointer-events:none;z-index:4}
 .stad{bottom:11vh;height:30vh}.stad .f{fill:#ffd23f;opacity:.12;transition:opacity .5s}.ljust .stad .f{opacity:1}.stad .f.t{animation:blink 3s infinite}
@@ -89,15 +110,17 @@ ul,ol{padding-left:22px;margin:8px 0}li{margin:8px 0}textarea{width:100%;font:in
 <rect x="446" y="228" width="50" height="88" fill="#ffdcdf"/><circle cx="471" cy="252" r="10" fill="none" stroke="#2b0a12" stroke-width="3"/><circle cx="471" cy="286" r="10" fill="none" stroke="#2b0a12" stroke-width="3"/>
 <g fill="#2b0a12" font-family="Familjen Grotesk,sans-serif" font-size="19" font-weight="700"><text x="116" y="100">Ditt rum</text><text x="278" y="100">Kompisens rum</text><text x="116" y="170" font-size="22" class="half"></text><text x="278" y="170" font-size="22" class="half"></text><text x="70" y="298">Hall</text><text x="376" y="306">Kök</text></g>
 </svg></div></header>
-<main><section class="band"><div class="in">
-<h2 id="count">Hämtar tvåor …</h2><p id="when"></p>
-<div class="bar"><div><label for="sort">Sortera</label><select id="sort"><option value="ko">Utan kö först</option><option value="hyra">Lägst hyra</option><option value="yta">Störst yta</option><option value="inflytt">Tidigast inflytt</option></select></div>
+<main><nav class="topp" id="topp" aria-label="Toppval just nu"></nav><section class="band"><div class="in">
+<h2 id="count">Hämtar tvåor …</h2><p class="live" id="live">Söker just nu</p><p id="when"></p>
+<div class="bar"><div><label for="sort">Sortera</label><select id="sort"><option value="ko">Utan kö först</option><option value="hyra">Lägst hyra</option><option value="km">Närmast campus</option><option value="yta">Störst yta</option><option value="inflytt">Tidigast inflytt</option></select></div>
 <div><label for="size">Minsta yta</label><select id="size"><option value="0">Alla</option><option value="50">50 m²</option><option value="60">60 m²</option></select></div>
 <div><label for="ko">Bostadskö</label><select id="ko"><option value="">Alla</option><option value="utan">Bara utan kö</option></select></div>
 <button id="fav" aria-pressed="false">Visa bara sparade</button></div>
 <div id="list"></div>
-<p style="margin-top:20px">Willhem har kampanjhyror på flera lägenheter. De kan höjas med upp till 3 000 kr i månaden efter tre år, så läs annonsen noga. Köpoängen visar vad som behövs just nu och kan ändras. Sparade lägenheter ligger kvar i den webbläsare du använder.</p>
+<p style="margin-top:20px">Bilderna kommer direkt från hyresvärdarnas annonser och kan visa en liknande lägenhet. Cykeltiderna är uppskattade från avståndet till Campus Valla.</p>
+<p style="margin-top:20px">Willhem och Victoriahem har kampanjer på flera lägenheter. Hos Willhem kan hyran höjas med upp till 3 000 kr i månaden efter tre år, så läs annonsen noga. Köpoängen visar vad som behövs just nu och kan ändras. Sparade lägenheter ligger kvar i den webbläsare du använder.</p>
 </div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Här ligger de</h2><p>Priset är per person. Gula lappar är utan bostadskö. Tryck på en lapp för att komma till lägenheten.</p><div id="karta"></div></div></section>
 <section class="band mid"><div class="in two"><div>
 <h2>Kolla de här själv</h2><p>De här finns inte i listan ovan.</p>
 <ul id="self"></ul></div><div>
@@ -120,6 +143,9 @@ Vi kan skicka studieintyg och uppgifter om inkomst. Hör gärna av er om något 
 
 Vänliga hälsningar
 [ditt namn]</textarea><p><button id="copy">Kopiera meddelandet</button> <span id="ok" role="status"></span></p></div></div></section></main>
+<dialog id="visare" aria-label="Bilder"><img alt=""><div><button id="vbak" aria-label="Förra bilden">Förra</button><span id="vtext"></span><button id="vfram" aria-label="Nästa bild">Nästa</button><button id="vstang">Stäng</button></div></dialog>
+<button id="nytt" hidden></button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),kr=n=>Number(n).toLocaleString('sv-SE')+' kr';
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -144,7 +170,7 @@ const text=t=>P.querySelector('.namn').innerHTML=t.split(' ').map((o,j)=>`<span 
 const visa=()=>{timers.forEach(clearTimeout);timers=[];bitar=[];P.className='';P.dataset.steg=0;P.hidden=false;document.body.classList.remove('in-nu');text(`Till ${namn}`);T.textContent='Tryck på paketet!';resten.forEach(x=>x.inert=true);document.body.style.overflow='hidden';scrollTo(0,0);$('ruta').focus({preventScroll:true});if(!ram&&!lugn)loop()};
 const stang=()=>{if(P.classList.contains('klar'))return;timers.forEach(clearTimeout);put('oppnad',1);P.classList.add('klar');document.body.classList.add('in-nu');resten.forEach(x=>x.inert=false);document.body.style.overflow='';$('igen').hidden=false;setTimeout(()=>{P.hidden=true;$('hej').tabIndex=-1;$('hej').focus({preventScroll:true})},lugn?0:900)};
 const oppna=()=>{P.dataset.steg=3;P.classList.add('ljust');T.textContent='';const r=$('ruta').getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height*.4;small(x,y,130,17,true);latten();
-timers.push(setTimeout(()=>text('Nu letar vi din tvåa!'),500));for(let i=0;i<9;i++)timers.push(setTimeout(()=>small(slump(.1,.9)*innerWidth,slump(.08,.42)*innerHeight,46,6),700+i*480));timers.push(setTimeout(()=>small(x,y,90,15,true),2300),setTimeout(stang,5800))};
+timers.push(setTimeout(()=>text('Nu letar vi din tvåa!'),500));for(let i=0;i<9;i++)timers.push(setTimeout(()=>small(slump(.1,.9)*innerWidth,slump(.08,.42)*innerHeight,46,6),700+i*480));timers.push(setTimeout(()=>small(x,y,90,15,true),2300),setTimeout(stang,7600))};
 $('ruta').onclick=()=>{const n=+P.dataset.steg;if(n>2)return;if(lugn)return stang();try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
 const r=$('ruta').getBoundingClientRect();if(n==2)return oppna();P.dataset.steg=n+1;T.textContent=['Det rör sig! Tryck igen!','En gång till!'][n];small(r.left+r.width/2,r.top+r.height*.3,14+n*16,7+n*2,true);ton(523+n*136,0);ton(659+n*125,.12)};
 $('hoppa').onclick=stang;$('ljud').onclick=()=>{tyst=!tyst;$('ljud').textContent=tyst?'Sätt på ljud':'Stäng av ljud';if(ac)tyst?ac.suspend():ac.resume()};
@@ -156,18 +182,43 @@ let homes=[],st={},favs=new Set(get('fav',[])),only=false,f=get('filter',{});
 for(const k of['max','sort','size','ko'])if(f[k])$(k).value=f[k];
 $('self').innerHTML=[['K2A','https://k2a.se/bo-hos-oss/sok-ledigt/?bostadstyp=student','studentbostäder i Vallastaden'],['HomeQ','https://www.homeq.se/search','samlar många privata hyresvärdar'],['Boio','https://boio.se/hyra/linkoping/2-rum','söktjänst med tvåor från flera värdar, avgift kan krävas för att ansöka'],['Kombo','https://bostad.karservice.se/','studenternas förmedling, även andrahand och inneboende']].map(x=>`<li><a href="${x[1]}">${x[0]}</a>, ${x[2]}</li>`).join('');
 const ko=h=>h.ko=='utan'?'<b class="ny" style="margin:0">Utan bostadskö</b>':h.ko=='poang'?(h.poang==null?'Köpoäng räknas':`Just nu behövs ${Number(h.poang).toLocaleString('sv-SE')} köpoäng${h.poang>=365?`, ungefär ${(h.poang/365).toLocaleString('sv-SE',{maximumFractionDigits:1})} år i kö`:''}`):h.ko=='homeq'?'Söks på HomeQ, urvalet står i annonsen':'Hyresvärdens egen kö eller urval';
+const cykel=km=>Math.max(1,Math.round(km*1.3/15*60)),plan=()=>`<svg viewBox="0 0 520 340" aria-hidden="true">${document.querySelector('header svg').innerHTML.replace(/ class="half"/g,'')}</svg>`;
+const foto=(u,alt)=>`<img src="${e(u)}" alt="${e(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
+const kort=(h,i)=>{const on=favs.has(h.id),snitt=homes.reduce((a,x)=>a+x.hyra,0)/homes.length,d=Math.round((snitt-h.hyra)/100)*100,b=h.bilder||[];
+return `<article class="home" id="k-${e(h.id)}" style="--i:${Math.min(i,8)}"><div class="foto"><div class="foton">${b.map((u,n)=>`<button data-foto="${n}" data-hem="${e(h.id)}" aria-label="Visa bild ${n+1} av ${b.length} större">${foto(u,h.adress)}</button>`).join('')||plan()}</div><div class="uppe">${arNy(h)?'<b>Ny</b>':''}${h.ko=='utan'?'<b>Utan bostadskö</b>':''}</div>${b.length>1?`<span class="antal">Svep, ${b.length} bilder</span>`:''}<div class="pris">${kr(Math.ceil(h.hyra/2))} <small>var</small></div></div>
+<div class="txt"><h3>${e(h.adress)}</h3><p>${e(h.omrade)}, ${e(h.vard)}. ${kr(h.hyra)} totalt</p><div class="chips"><span>${e(h.yta)} m²</span>${h.km!=null?`<span>Cirka ${cykel(h.km)} min cykel till campus</span>`:''}${(h.fakta||[]).map(f=>`<span>${e(f)}</span>`).join('')}${d>=200?`<span>${kr(d)} under snittet</span>`:''}</div>
+<p>Inflytt: ${e(day(h.inflytt)||'se annonsen')}</p>${h.ko=='utan'?'':`<p>${ko(h)}${h.info?'. '+e(h.info):''}</p>`}<div class="act">${/^https:\/\//.test(h.url)?`<a class="btn" href="${e(h.url)}">Till annonsen</a>`:''}<button data-id="${e(h.id)}" aria-pressed="${on}" aria-label="Spara ${e(h.adress)}">${on?'Sparad':'Spara'}</button><a style="align-self:center" href="https://www.google.com/maps/dir/?api=1&travelmode=bicycling&origin=${encodeURIComponent(h.adress+', Linköping')}&destination=${encodeURIComponent('Kårallen, Linköpings universitet')}">Visa vägen</a></div></div></article>`};
+const arNy=h=>h.sedd>st.start&&(Date.now()-new Date(h.sedd+'T00:00'))/864e5<3;
+const till=id=>{let k=$('k-'+id);if(!k){only=false;$('fav').setAttribute('aria-pressed',false);$('ko').value='';$('size').value=0;$('max').value=$('max').max;draw();k=$('k-'+id)}document.querySelectorAll('.vald').forEach(x=>x.classList.remove('vald'));if(k){k.classList.add('vald');k.scrollIntoView({behavior:lugn?'auto':'smooth',block:'center'})}};
+const topp=()=>{const min=(l,f)=>[...l].sort((a,b)=>f(a)-f(b))[0],u=homes.filter(h=>h.ko=='utan'),m=homes.filter(h=>h.km!=null),v=[['Billigast',min(homes,h=>h.hyra),h=>kr(Math.ceil(h.hyra/2))+' var'],['Billigast utan kö',min(u,h=>h.hyra),h=>kr(Math.ceil(h.hyra/2))+' var'],['Närmast campus',min(m,h=>h.km),h=>`Cirka ${cykel(h.km)} min cykel`],['Störst',min(homes,h=>-h.yta),h=>h.yta+' m²']].filter(x=>x[1]);
+$('topp').innerHTML=v.map(([t,h,f],i)=>`<a href="#k" data-till="${e(h.id)}">${h.bilder?.[0]?foto(h.bilder[0],''):''}<span>${t}<b>${e(f(h))}</b>${e(h.adress)}</span></a>`).join('')};
+let karta,nalar;const ritaKarta=l=>{if(!window.L)return;if(!karta){karta=L.map('karta',{scrollWheelZoom:false}).setView([58.41,15.6],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(karta);nalar=L.layerGroup().addTo(karta);L.marker([58.3978,15.5765],{icon:L.divIcon({className:'nal skola',html:'Campus Valla'}),interactive:false}).addTo(karta)}
+nalar.clearLayers();const g={};for(const h of l)if(h.plats)(g[h.plats.map(x=>x.toFixed(3))]??=[]).push(h);for(const x of Object.values(g)){const h=x[0];L.marker(h.plats,{title:h.adress,alt:h.adress,icon:L.divIcon({className:'nal'+(h.ko=='utan'?' utan':''),html:kr(Math.ceil(h.hyra/2))+(x.length>1?` +${x.length-1}`:'')})}).on('click',()=>till(h.id)).addTo(nalar)}const n=l.filter(h=>h.plats&&h.km<6).map(h=>h.plats);if(n.length)karta.fitBounds([[58.3978,15.5765],...n],{padding:[45,55],maxZoom:14,animate:false})};
+let vHem,vN=0;const visaFoto=()=>{const b=vHem.bilder;vN=(vN+b.length)%b.length;const im=$('visare').querySelector('img');im.src=b[vN];im.alt=`${vHem.adress}, bild ${vN+1} av ${b.length}`;$('vtext').textContent=`${vHem.adress}, ${vN+1} av ${b.length}`};
+document.addEventListener('error',v=>{const i=v.target;if(i.tagName!='IMG')return;const b=i.closest('.foton button');if(b){const f=b.parentNode;b.remove();if(!f.children.length)f.innerHTML=plan()}else if(i.closest('.topp,.kortfoto'))i.closest('.kortfoto')?i.closest('.kortfoto').remove():i.remove()},true);
 const draw=()=>{const max=+$('max').value;$('maxv').textContent=kr(max);document.querySelectorAll('.half').forEach(t=>t.textContent=kr(max/2));
 put('filter',{max:$('max').value,sort:$('sort').value,size:$('size').value,ko:$('ko').value});
 if(!homes.length)return;
 const s=$('sort').value,d=x=>/^\d/.test(x.inflytt)?x.inflytt:'9999';
-const l=homes.filter(h=>only?favs.has(h.id):h.hyra<=max&&h.yta>=+$('size').value&&(!$('ko').value||h.ko=='utan')).sort((a,b)=>s=='ko'?(b.ko=='utan')-(a.ko=='utan')||a.hyra-b.hyra:s=='yta'?b.yta-a.yta:s=='inflytt'?d(a).localeCompare(d(b)):a.hyra-b.hyra);
+const l=homes.filter(h=>only?favs.has(h.id):h.hyra<=max&&h.yta>=+$('size').value&&(!$('ko').value||h.ko=='utan')).sort((a,b)=>s=='ko'?(b.ko=='utan')-(a.ko=='utan')||a.hyra-b.hyra:s=='km'?(a.km??99)-(b.km??99):s=='yta'?b.yta-a.yta:s=='inflytt'?d(a).localeCompare(d(b)):a.hyra-b.hyra);
 $('count').textContent=only?`${l.length} sparade`:l.length==1?'1 tvåa passar just nu':`${l.length} tvåor passar just nu`;
-$('list').innerHTML=l.map((h,i)=>{const age=(Date.now()-new Date(h.sedd+'T00:00'))/864e5,on=favs.has(h.id);return `<article class="home" style="--i:${Math.min(i,8)}"><div><h3>${e(h.adress)}${h.sedd>st.start&&age<3?'<span class="ny">Ny</span>':''}</h3><p>${e(h.omrade)}, ${e(h.yta)} m², ${e(h.vard)}</p><p>Inflytt: ${e(day(h.inflytt)||'se annonsen')}</p><p>${ko(h)}${h.info?'. '+e(h.info):''}</p></div><div><div class="kr">${kr(Math.ceil(h.hyra/2))} var</div><p>${kr(h.hyra)} totalt</p></div><div class="act"><button data-id="${e(h.id)}" aria-pressed="${on}" aria-label="Spara ${e(h.adress)}">${on?'Sparad':'Spara'}</button>${/^https:\/\//.test(h.url)?`<a class="btn" href="${e(h.url)}">Till annonsen</a>`:''}</div></article>`}).join('')||`<p>${only?'Du har inte sparat någon lägenhet än.':'Inget passar just nu. Prova att höja maxhyran.'}</p>`};
+$('list').innerHTML=l.map(kort).join('')||`<p>${only?'Du har inte sparat någon lägenhet än.':'Inget passar just nu. Prova att höja maxhyran.'}</p>`;ritaKarta(l)};
 for(const k of['max','sort','size','ko'])$(k).addEventListener('input',draw);
 $('fav').onclick=()=>{only=!only;$('fav').setAttribute('aria-pressed',only);draw()};
-$('list').onclick=v=>{const b=v.target.closest('button[data-id]');if(!b)return;const i=b.dataset.id;favs.has(i)?favs.delete(i):favs.add(i);put('fav',[...favs]);draw();[...document.querySelectorAll('button[data-id]')].find(x=>x.dataset.id==i)?.focus()};
+$('topp').onclick=v=>{const a=v.target.closest('a');if(a){v.preventDefault();till(a.dataset.till)}};
+$('vbak').onclick=()=>{vN--;visaFoto()};$('vfram').onclick=()=>{vN++;visaFoto()};$('vstang').onclick=()=>$('visare').close();$('visare').onkeydown=v=>{if(v.key=='ArrowLeft'){vN--;visaFoto()}if(v.key=='ArrowRight'){vN++;visaFoto()}};
+$('list').onclick=v=>{const fo=v.target.closest('[data-foto]');if(fo){vHem=homes.find(h=>h.id==fo.dataset.hem);vN=+fo.dataset.foto;visaFoto();return $('visare').showModal()}const b=v.target.closest('button[data-id]');if(!b)return;const i=b.dataset.id;favs.has(i)?favs.delete(i):favs.add(i);put('fav',[...favs]);draw();[...document.querySelectorAll('button[data-id]')].find(x=>x.dataset.id==i)?.focus()};
 $('msg').value=get('msg',$('msg').value);$('msg').oninput=()=>put('msg',$('msg').value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('msg').value);$('ok').textContent='Kopierat'}catch{$('msg').select();$('ok').textContent='Markerat, kopiera med tangentbordet'}};
 draw();
-Promise.all(['bostader.json','status.json'].map(u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}))).then(([a,b])=>{homes=a;st=b;const K=Object.entries(b.kallor),bad=K.filter(x=>x[1].fel).map(x=>x[0]),L=new Intl.ListFormat('sv');$('when').textContent=`Senast kollat ${new Date(b.kontrollerad).toLocaleString('sv-SE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}. Letar ungefär varje timme hos ${L.format(K.map(x=>x[0]))}.${bad.length?` Just nu går det inte att läsa ${L.format(bad)}, så de annonserna kan vara gamla.`:''} Kolla alltid annonsen innan du söker.`;if(!a.length)$('count').textContent='Inga tvåor just nu';draw()}).catch(()=>{$('count').textContent='Kunde inte hämta listan';$('when').textContent='Ladda om sidan för att försöka igen.'})}
+const hamta=async()=>{const[a,b]=await Promise.all(['bostader.json','status.json'].map(async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;return r.json()}));
+const forut=new Set(homes.map(h=>h.id)),nya=homes.length?a.filter(h=>!forut.has(h.id)):[],andrad=st.kontrollerad!=b.kontrollerad;homes=a;st=b;
+const K=Object.entries(b.kallor),bad=K.filter(x=>x[1].fel).map(x=>x[0]),L=new Intl.ListFormat('sv');$('when').textContent=`Letar ungefär varje timme hos ${L.format(K.map(x=>x[0]))}.${bad.length?` Just nu går det inte att läsa ${L.format(bad)}, så de annonserna kan vara gamla.`:''} Kolla alltid annonsen innan du söker.`;
+if(!a.length)$('count').textContent='Inga tvåor just nu';if(andrad){topp();draw()}klocka();
+if(nya.length){const h=nya[0];$('nytt').textContent=nya.length>1?`${nya.length} nya tvåor har kommit in! Tryck för att se den första.`:`Ny tvåa: ${h.adress}, ${kr(Math.ceil(h.hyra/2))} var. Tryck för att se den.`;$('nytt').hidden=false;$('nytt').onclick=()=>{$('nytt').hidden=true;till(h.id)}}
+return a};
+const klocka=()=>{const m=Math.max(0,Math.round((Date.now()-new Date(st.kontrollerad))/6e4));$('live').textContent=`Senaste sökningen: ${m<1?'alldeles nyss':m<90?`${m} min sedan`:`${Math.round(m/60)} timmar sedan`}`};
+hamta().then(a=>{const u=[...new Set(a.filter(h=>h.vard!='Victoriahem').flatMap(h=>(h.bilder||[]).slice(0,3)))].filter((_,i,x)=>i%Math.max(1,Math.floor(x.length/8))==0).slice(0,8),w=innerWidth,smal=w<700,pos=smal?[[-.3,-.2],[.3,-.2],[-.36,.0],[.36,.0],[-.33,.2],[.33,.2]]:[[-.38,-.2],[.38,-.2],[-.25,-.05],[.25,-.05],[-.4,.14],[.4,.14],[-.24,.24],[.24,.24]];
+if(namn)u.slice(0,pos.length).forEach((x,i)=>{const d=document.createElement('div');d.className='kortfoto';d.innerHTML=foto(x,'').replace('loading="lazy" ','');d.style.cssText=`--i:${i};--x:${pos[i][0]*w}px;--y:${pos[i][1]*innerHeight}px;--r:${[-11,9,6,-7,-5,12,-9,7][i]}deg`;P.insertBefore(d,$('ruta'))});
+setInterval(klocka,3e4);setInterval(()=>hamta().catch(()=>{}),3e5)}).catch(()=>{$('count').textContent='Kunde inte hämta listan';$('live').hidden=true;$('when').textContent='Ladda om sidan för att försöka igen.'})}
 </script></body></html>

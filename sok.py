@@ -83,7 +83,7 @@ def fast2(vard, bas):
                          o.get("yta"), o.get("hyra"), datum(o.get("inflyttningDatum")), urljoin(bas, o["detaljUrl"]), "poang",
                          int(poang[0]) if poang else None,
                          ", ".join(e for e in eg if re.search(r"inkomst|direkt|direct", e, re.I)),
-                         [b.get("url") for b in [o.get("bild") or {}, *(o.get("bilder") or [])]],
+                         [b["url"] + "&width=900&height=675" for b in (o.get("bilder") or [o.get("bild") or {}]) if b.get("url")],
                          [f"Våning {o['vaning']}" if o.get("vaning") else "",
                           *(EGENSKAPER.get(e.lower(), e) for e in eg if not re.search(r"inkomst|direkt|direct|objekt\.", e, re.I)),
                           sokande(o.get("infoItems"))])
