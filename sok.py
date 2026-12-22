@@ -5,8 +5,12 @@ svar som sidan själv hämtar, så det behövs inga konton eller lösenord.
 """
 import html
 import json
+import math
 import re
 import sys
+import time
+import urllib.parse
+import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -42,9 +46,11 @@ def datum(s):
     return ""
 
 
-def bostad(vard, nyckel, adress, omrade, rum, yta, hyra, inflytt, url, ko="", poang=None, info=""):
+def bostad(vard, nyckel, adress, omrade, rum, yta, hyra, inflytt, url, ko="", poang=None, info="", bilder=(), fakta=()):
     return dict(id=f"{vard.lower()}-{nyckel}", vard=vard, adress=text(adress), omrade=text(omrade), rum=tal(rum),
-                yta=tal(yta), hyra=round(tal(hyra)), inflytt=inflytt, url=url, ko=ko, poang=poang, info=info)
+                yta=tal(yta), hyra=round(tal(hyra)), inflytt=inflytt, url=url, ko=ko, poang=poang, info=info,
+                bilder=[b for b in dict.fromkeys(html.unescape(b) for b in bilder if b) if b.startswith("https://")][:6],
+                fakta=[f for f in fakta if f])
 
 
 # Varje läsare får svarstexten och ger alla annonser den hittar, oavsett storlek.
@@ -53,7 +59,17 @@ def willhem(svar):
     for o in json.loads(svar)["data"]["realEstates"]:
         t = o["trackingData"]
         yield bostad("Willhem", t["id"], o["street"], t["city"], o["rooms"], t["area"], o["rentMin"],
-                     datum(o.get("access")), urljoin("https://www.willhem.se", o["url"]), "homeq")
+                     datum(o.get("access")), urljoin("https://www.willhem.se", o["url"]), "homeq",
+                     bilder=o.get("images") or [])
+
+
+EGENSKAPER = {"elevator": "Hiss", "balcony": "Balkong", "furnished": "Möblerad", "not furnished": "Omöblerad"}
+
+
+def sokande(poster):
+    """Hur många som har anmält intresse, om hyresvärden visar det."""
+    m = re.search(r"anmälts av (\d+) person", " ".join(str(p.get("value")) for p in poster or []))
+    return f"{m[1]} har sökt" if m else ""
 
 
 def fast2(vard, bas):
@@ -66,7 +82,11 @@ def fast2(vard, bas):
             yield bostad(vard, o["objektNr"], o["adress"], o.get("omrade"), rum if re.search(r"\d\s*(rum|room)", rum, re.I) else 0,
                          o.get("yta"), o.get("hyra"), datum(o.get("inflyttningDatum")), urljoin(bas, o["detaljUrl"]), "poang",
                          int(poang[0]) if poang else None,
-                         ", ".join(e for e in eg if re.search(r"inkomst|direkt|direct", e, re.I)))
+                         ", ".join(e for e in eg if re.search(r"inkomst|direkt|direct", e, re.I)),
+                         [b.get("url") for b in [o.get("bild") or {}, *(o.get("bilder") or [])]],
+                         [f"Våning {o['vaning']}" if o.get("vaning") else "",
+                          *(EGENSKAPER.get(e.lower(), e) for e in eg if not re.search(r"inkomst|direkt|direct|objekt\.", e, re.I)),
+                          sokande(o.get("infoItems"))])
     return las
 
 
@@ -88,17 +108,20 @@ def victoriahem(svar):
         ort = re.search(r"([A-ZÅÄÖ][\wåäöÅÄÖ ]+ - [\wåäöÅÄÖ/ .-]+?)\s+" + re.escape(text(adress[1])), t) if adress else None
         falt = lambda n, slut: (m[1] if (m := re.search(n + r":?\s*(.*?)\s*" + slut, t)) else "")
         yield bostad("Victoriahem", url.rsplit("/", 1)[1], adress[1] if adress else "", ort[1] if ort else t[:60],
-                     falt("Antal rum", "Storlek"), falt("Storlek", "m"), falt("Hyra", "kr"), datum(t), url, "utan")
+                     falt("Antal rum", "Storlek"), falt("Storlek", "m"), falt("Hyra", "kr"), datum(t), url, "utan",
+                     bilder=re.findall(r'<img src="([^"]+)"', d)[:1])
 
 
 def heimstaden(svar):
-    for d in svar.split('class="object-card__info"')[1:]:
+    delar = svar.split('class="object-card__info"')
+    for fore, d in zip(delar, delar[1:]):
         falt = lambda k: text(m[1]) if (m := re.search(rf'class="object-card__{k}">(.*?)</', d, re.S)) else ""
         nr = re.search(r'data-heim-object-id="([^"]+)"', d)
         if nr:
             yield bostad("Heimstaden", nr[1], falt("address"), falt("location"), falt("data-rooms"), falt("data-size"),
                          falt("data-prize"), datum(falt("availability")),
-                         "https://heimstaden.com/se/sok-lagenhet/?text=Link%C3%B6ping", "egen")
+                         "https://heimstaden.com/se/sok-lagenhet/?text=Link%C3%B6ping", "egen",
+                         bilder=re.findall(r'https://[^"\s]+/rental-object-attachments/' + re.escape(nr[1]) + r'/md/[^"\s]+', fore))
 
 
 def lansforsakringar(svar):
@@ -194,6 +217,33 @@ def slaihop(resultat, gamla, status, nu):
     return bostader, {"kontrollerad": nu, "start": status.get("start", nu[:10]), "kallor": nya_kallor}
 
 
+CAMPUS = (58.3978, 15.5765)  # Campus Valla
+
+
+def avstand(a, b):
+    """Fågelvägen i kilometer."""
+    la, lo, lb, lp = map(math.radians, (*a, *b))
+    return 12742 * math.asin(math.sqrt(math.sin((lb - la) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin((lp - lo) / 2) ** 2))
+
+
+def platser(bostader, cache):
+    """Lägger till läge på kartan. Varje adress slås bara upp en gång hos OpenStreetMap."""
+    for b in bostader:
+        gata = re.sub(r"(\d+)\s*-?\s*([A-Za-z])?\b.*", r"\1", b["adress"])
+        if gata not in cache:
+            q = urllib.parse.urlencode({"street": gata, "county": "Linköpings kommun", "country": "Sverige", "format": "json", "limit": 1})
+            try:
+                f = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q, headers={"User-Agent": "bostadsletare/1.0"})
+                svar = json.load(urllib.request.urlopen(f, timeout=20))
+                cache[gata] = [round(float(svar[0]["lat"]), 5), round(float(svar[0]["lon"]), 5)] if svar else None
+            except OSError as e:
+                print("Kartan:", gata, e)
+            time.sleep(1.1)
+        if cache.get(gata) and avstand(CAMPUS, cache[gata]) < 40:
+            b["plats"], b["km"] = cache[gata], round(avstand(CAMPUS, cache[gata]), 1)
+    return cache
+
+
 def las_json(fil, annars):
     return json.loads(fil.read_text("utf-8")) if fil.exists() else annars
 
@@ -209,6 +259,8 @@ def main():
         sys.exit("Ingen hyresvärd gick att läsa. Behåller den gamla listan.")
     UT.mkdir(exist_ok=True)
     bostader, status = slaihop(resultat, las_json(UT / "bostader.json", []), las_json(UT / "status.json", {}), nu)
+    kanda = platser(bostader, las_json(UT / "platser.json", {}))
+    (UT / "platser.json").write_text(json.dumps(kanda, ensure_ascii=False, indent=0) + "\n", "utf-8")
     (UT / "bostader.json").write_text("[\n" + ",\n".join(json.dumps(b, ensure_ascii=False) for b in bostader) + "\n]\n", "utf-8")
     (UT / "status.json").write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n", "utf-8")
     print(f"Totalt {len(bostader)} tvåor")
