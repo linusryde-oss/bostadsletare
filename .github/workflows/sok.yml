@@ -1,0 +1,40 @@
+name: Leta bostäder
+on:
+  schedule:
+    - cron: "17 * * * *" # varje timme, 17 minuter över
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/*.json"]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: sok
+jobs:
+  sok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m unittest -v
+      - run: pip install -q playwright==1.55.0 && playwright install --only-shell chromium
+      - run: python3 sok.py
+      - name: Spara listan
+        run: |
+          git config user.name "Bostadsletaren"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/bostader.json docs/status.json
+          git commit -qm "Uppdatera listan" && git pull -q --rebase && git push -q || echo "Inget att spara"
+      - name: Finns webbsidan?
+        id: sida
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"finns=\(.has_pages)"' >> "$GITHUB_OUTPUT"
+      - if: steps.sida.outputs.finns == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+      - if: steps.sida.outputs.finns == 'true'
+        uses: actions/deploy-pages@v4
