@@ -38,3 +38,13 @@ jobs:
           path: docs
       - if: steps.sida.outputs.finns == 'true'
         uses: actions/deploy-pages@v4
+        id: ut
+      - name: Kolla att webbsidan svarar
+        if: steps.sida.outputs.finns == 'true'
+        env:
+          URL: ${{ steps.ut.outputs.page_url }}
+        run: |
+          echo "Sidan: $URL"
+          curl -fsSL --retry 5 --retry-all-errors "$URL" | grep -o '<title>.*</title>'
+          curl -fsSL --retry 5 --retry-all-errors "${URL}bostader.json" | python3 -c 'import json,sys; print("Tvåor på sidan:", len(json.load(sys.stdin)))'
+          curl -fsSL "${URL}status.json" | head -3
