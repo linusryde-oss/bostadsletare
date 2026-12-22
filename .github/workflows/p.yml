@@ -2,6 +2,11 @@ on: push
 jobs:
   p:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [gammal, ny, bilder]
     steps:
       - uses: actions/checkout@v5
-      - run: pip install -q playwright==1.55.0 && playwright install --with-deps webkit && python3 p.py
+        with: {fetch-depth: 2}
+      - run: pip install -q playwright==1.55.0 && playwright install --with-deps webkit && python3 p.py ${{ matrix.v }}
