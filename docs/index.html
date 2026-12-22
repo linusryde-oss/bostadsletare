@@ -105,8 +105,9 @@ Vänliga hälsningar
 {const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),kr=n=>Number(n).toLocaleString('sv-SE')+' kr';
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const day=s=>/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'T12:00').toLocaleDateString('sv-SE',{day:'numeric',month:'long',year:'numeric'}):s;
-// Namnet i hälsningen kommer från länken (#namn) och finns inte i koden.
-let namn='';try{namn=decodeURIComponent(location.hash.slice(1))}catch{}
+// Namnet i hälsningen kommer från länken (?till=namn eller #namn) och finns inte i koden.
+let namn='';try{namn=new URLSearchParams(location.search).get('till')||decodeURIComponent(location.hash.slice(1))}catch{}
+addEventListener('hashchange',()=>location.reload());
 if(/^[a-zåäöéü-]{2,20}$/i.test(namn)){namn=namn[0].toUpperCase()+namn.slice(1);put('namn',namn)}else namn=get('namn','');
 if(namn){$('hej').textContent=`God jul ${namn}! Här är din bostadsletare`;$('msg').value=$('msg').value.replaceAll('[ditt namn]',namn)}
 const P=$('paket'),resten=[document.querySelector('header'),document.querySelector('main')],lugn=matchMedia('(prefers-reduced-motion:reduce)').matches;
