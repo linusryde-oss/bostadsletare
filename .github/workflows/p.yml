@@ -1,0 +1,7 @@
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q playwright==1.55.0 && playwright install --only-shell chromium && python3 p.py
