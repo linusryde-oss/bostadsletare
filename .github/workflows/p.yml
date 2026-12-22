@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [gammal, ny, bilder]
+        v: [d, m]
     steps:
       - uses: actions/checkout@v5
         with: {fetch-depth: 2}
