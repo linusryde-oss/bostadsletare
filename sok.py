@@ -7,6 +7,7 @@ import html
 import json
 import re
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -203,9 +204,10 @@ def main():
         resultat = list(pool.map(hamta, KALLOR))
     for namn, alla, fel in resultat:
         antal = "FEL " + fel if alla is None else f"{len(alla)} annonser, {sum(bool(passar(b, namn)) for b in alla)} passar"
-        print(f"{namn}: {antal}")
+        print(f"{namn}: {antal}, antal rum {dict(Counter(b['rum'] for b in alla or []))}")
     if all(alla is None for _, alla, _ in resultat):
         sys.exit("Ingen hyresvärd gick att läsa. Behåller den gamla listan.")
+    UT.mkdir(exist_ok=True)
     bostader, status = slaihop(resultat, las_json(UT / "bostader.json", []), las_json(UT / "status.json", {}), nu)
     (UT / "bostader.json").write_text("[\n" + ",\n".join(json.dumps(b, ensure_ascii=False) for b in bostader) + "\n]\n", "utf-8")
     (UT / "status.json").write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n", "utf-8")
