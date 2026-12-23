@@ -252,6 +252,8 @@ def main():
     nu = datetime.now(TZ).isoformat(timespec="minutes")
     with ThreadPoolExecutor(4) as pool:
         resultat = list(pool.map(hamta, KALLOR))
+    # En sida som inte svarade får ett försök till.
+    resultat = [hamta(r[0]) if r[1] is None else r for r in resultat]
     for namn, alla, fel in resultat:
         antal = "FEL " + fel if alla is None else f"{len(alla)} annonser, {sum(bool(passar(b, namn)) for b in alla)} passar"
         print(f"{namn}: {antal}, antal rum {dict(Counter(b['rum'] for b in alla or []))}")

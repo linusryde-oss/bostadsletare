@@ -12,13 +12,13 @@ permissions:
   contents: write
   pages: write
   id-token: write
-concurrency: sok
 jobs:
   dags:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       kor: ${{ steps.kolla.outputs.kor }}
+      start: ${{ steps.kolla.outputs.start }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -32,12 +32,14 @@ jobs:
           minuter = (datetime.now(timezone.utc) - senast).total_seconds() / 60
           kor = os.environ["GITHUB_EVENT_NAME"] != "schedule" or minuter >= 50
           print("kor=" + str(kor).lower())
+          print("start=" + str(int(datetime.now(timezone.utc).timestamp())))
           E
   sok:
     needs: dags
     if: needs.dags.outputs.kor == 'true'
+    concurrency: sok
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: github-pages
     steps:
       - uses: actions/checkout@v5
@@ -71,3 +73,30 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "$URL" | grep -o '<title>.*</title>'
           curl -fsSL --retry 5 --retry-all-errors "${URL}bostader.json" | python3 -c 'import json,sys; print("Tvåor på sidan:", len(json.load(sys.stdin)))'
           curl -fsSL "${URL}status.json" | head -3
+
+  # Startar nästa sökning. Miljön "paus" har en väntetid (wait timer) på 50 minuter i
+  # projektets inställningar, så jobbet väntar utan att någon dator är igång.
+  # Finns ingen väntetid avslutas kedjan här, annars skulle den söka oavbrutet.
+  nasta:
+    needs: [dags, sok]
+    if: ${{ !cancelled() && needs.dags.outputs.kor == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: paus
+    concurrency:
+      group: nasta
+      cancel-in-progress: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          START: ${{ needs.dags.outputs.start }}
+        run: |
+          minuter=$(( ($(date +%s) - START) / 60 ))
+          echo "Minuter sedan förra sökningen: $minuter"
+          if [ "$minuter" -lt 40 ]; then
+            echo "Ingen väntetid är inställd på miljön paus. Startar inte nästa sökning."
+            exit 0
+          fi
+          gh workflow run sok.yml --repo "$GITHUB_REPOSITORY" --ref main
