@@ -1,6 +1,6 @@
 # Bostadsletare
 
-Letar tvåor att hyra i Linköping hos åtta hyresvärdar, ungefär en gång i timmen, och visar dem på en webbsida.
+Letar tvåor att hyra i Linköping hos åtta hyresvärdar, flera gånger per dygn (GitHub avgör exakt när, som tätast ungefär en gång i timmen), och visar dem på en webbsida.
 
 - `sok.py` läser hyresvärdarnas söksidor och skriver `docs/bostader.json` och `docs/status.json`.
 - `docs/index.html` är webbsidan.

@@ -213,7 +213,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('msg').val
 draw();
 const hamta=async()=>{const[a,b]=await Promise.all(['bostader.json','status.json'].map(async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;return r.json()}));
 const forut=new Set(homes.map(h=>h.id)),nya=homes.length?a.filter(h=>!forut.has(h.id)):[],andrad=st.kontrollerad!=b.kontrollerad;homes=a;st=b;
-const K=Object.entries(b.kallor),bad=K.filter(x=>x[1].fel).map(x=>x[0]),L=new Intl.ListFormat('sv');$('when').textContent=`Letar ungefär varje timme hos ${L.format(K.map(x=>x[0]))}.${bad.length?` Just nu går det inte att läsa ${L.format(bad)}, så de annonserna kan vara gamla.`:''} Kolla alltid annonsen innan du söker.`;
+const K=Object.entries(b.kallor),bad=K.filter(x=>x[1].fel).map(x=>x[0]),L=new Intl.ListFormat('sv');$('when').textContent=`Letar flera gånger per dygn hos ${L.format(K.map(x=>x[0]))}.${bad.length?` Just nu går det inte att läsa ${L.format(bad)}, så de annonserna kan vara gamla.`:''} Kolla alltid annonsen innan du söker.`;
 if(!a.length)$('count').textContent='Inga tvåor just nu';if(andrad){topp();draw()}klocka();
 if(nya.length){const h=nya[0];$('nytt').textContent=nya.length>1?`${nya.length} nya tvåor har kommit in! Tryck för att se den första.`:`Ny tvåa: ${h.adress}, ${kr(Math.ceil(h.hyra/2))} var. Tryck för att se den.`;$('nytt').hidden=false;$('nytt').onclick=()=>{$('nytt').hidden=true;till(h.id)}}
 return a};

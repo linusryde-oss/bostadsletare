@@ -1,7 +1,9 @@
 name: Leta bostäder
 on:
   schedule:
-    - cron: "17 * * * *" # varje timme, 17 minuter över
+    # GitHub hoppar över många schemalagda starter. Därför fyra försök i timmen;
+    # jobbet "dags" ser till att det ändå blir högst ungefär en sökning i timmen.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -12,7 +14,28 @@ permissions:
   id-token: write
 concurrency: sok
 jobs:
+  dags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kor: ${{ steps.kolla.outputs.kor }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - id: kolla
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'E'
+          import json, os
+          from datetime import datetime, timezone
+          senast = datetime.fromisoformat(json.load(open("docs/status.json"))["kontrollerad"])
+          minuter = (datetime.now(timezone.utc) - senast).total_seconds() / 60
+          kor = os.environ["GITHUB_EVENT_NAME"] != "schedule" or minuter >= 50
+          print("kor=" + str(kor).lower())
+          E
   sok:
+    needs: dags
+    if: needs.dags.outputs.kor == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: github-pages
